@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statics of Rigid Bodies — Interactive Friction Solver Portfolio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      background-color: #F4F7FB;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    function App() {
+      // --- Solver 1: Problem 8.27 (Embossing Press) ---
+      const [lenAB, setLenAB] = useState(200);
+      const [angAB, setAngAB] = useState(60); // above horizontal
+      const [lenBC, setLenBC] = useState(400);
+      const [angBC, setAngBC] = useState(15); // above horizontal
+      const [angBD, setAngBD] = useState(20); // right of vertical (downward)
+      const [forceC, setForceC] = useState(250);
+      const [muS1, setMuS1] = useState(0.30);
+
+      const degToRad = (d) => (d * Math.PI) / 180;
+      const xC = lenAB * Math.cos(degToRad(angAB)) + lenBC * Math.cos(degToRad(angBC));
+      const angFromVertAB = 90 - angAB;
+      const angleBetween = angFromVertAB + angBD;
+      const dPerp = lenAB * Math.sin(degToRad(angleBetween));
+      const fBD = dPerp !== 0 ? (forceC * xC) / dPerp : 0;
+      const normD = fBD * Math.sin(degToRad(angBD));
+      const fricD = muS1 * normD;
+      const rSeal = fBD * Math.cos(degToRad(angBD)) - fricD;
+
+      // --- Solver 2: Problem 8.141 (Two 10° Wedges under a 400-lb Block) ---
+      const [blockW, setBlockW] = useState(400);
+      const [wedgeDeg, setWedgeDeg] = useState(10);
+      const [muS2, setMuS2] = useState(0.25);
+
+      const phi2Rad = Math.atan(muS2);
+      const phi2Deg = (phi2Rad * 180) / Math.PI;
+      const theta2Rad = degToRad(wedgeDeg);
+      const intAngWR3 = 90 + phi2Deg;
+      const intAngR2R3 = 180 - (wedgeDeg + phi2Deg) - intAngWR3;
+      const r2 = Math.sin(degToRad(intAngR2R3)) !== 0
+        ? (blockW * Math.sin(degToRad(intAngWR3))) / Math.sin(degToRad(intAngR2R3))
+        : 0;
+      const pWedge = blockW * Math.tan(theta2Rad + 2 * phi2Rad);
+
+      // --- Solver 3: Problem 8.59 (12° Wedge in Split Ring) ---
+      const [totalWedgeDeg, setTotalWedgeDeg] = useState(12);
+      const [pInsert, setPInsert] = useState(120);
+      const [muS3, setMuS3] = useState(0.30);
+
+      const halfWedgeDeg = totalWedgeDeg / 2;
+      const phi3Rad = Math.atan(muS3);
+      const phi3Deg = (phi3Rad * 180) / Math.PI;
+      const rAngleDeg = halfWedgeDeg + phi3Deg;
+      const rInsert = Math.sin(degToRad(rAngleDeg)) !== 0
+        ? pInsert / (2 * Math.sin(degToRad(rAngleDeg)))
+        : 0;
+      const rHoriz = rInsert * Math.cos(degToRad(rAngleDeg));
+      const isSelfLocking = halfWedgeDeg < phi3Deg;
+      const nPrime = rHoriz * Math.cos(degToRad(halfWedgeDeg));
+      const fPrime = rHoriz * Math.sin(degToRad(halfWedgeDeg));
+      const fMaxPrime = muS3 * nPrime;
+
+      const inputClass =
+        "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500";
+
+      const definitions = [
+        {
+          title: "Static Friction Force (Fmax)",
+          desc: "The maximum tangential resisting force developed between two contacting surfaces just before impending slip, proportional to the normal force.",
+          tag: "Fmax = μs · N",
+        },
+        {
+          title: "Angle of Static Friction (φs)",
+          desc: "The angle between the resultant contact force R and the normal force N at impending motion, directly simplifying wedge equilibrium.",
+          tag: "φs = tan⁻¹(μs)",
+        },
+        {
+          title: "Two-Force Member",
+          desc: "A structural link (such as link BD) with pins only at its two ends and negligible weight, carrying force solely along the line connecting both pins.",
+          tag: "Collinear Force Line",
+        },
+        {
+          title: "Wedge Mechanics",
+          desc: "A simple triangular machine that converts a smaller applied force into a much larger normal or lifting force using small taper angles.",
+          tag: "P = W · tan(θ + 2φs)",
+        },
+        {
+          title: "Self-Locking Wedge",
+          desc: "A wedge remains lodged in place after the driving force is removed whenever its half-angle is less than the static friction angle.",
+          tag: "Self-Lock: θ < φs",
+        },
+        {
+          title: "Newton's Third Law",
+          desc: "Action and reaction forces between two contacting bodies are always equal in magnitude, opposite in direction, and collinear.",
+          tag: "Fon seal = −Rseal on die",
+        },
+      ];
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          {/* Dark Navy Header Banner with Yellow Accent Border */}
+          <header className="bg-[#0B2239] text-white border-b-4 border-[#FACC15]">
+            <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Statics of Rigid Bodies — Interactive Solver Portfolio
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-200">
+                Student Name: <span className="font-semibold">MATALOG, JAMES HARLEY M.</span> | Section: BSCE 2110 | Units: N, lb, mm, deg
+              </p>
+            </div>
+          </header>
+
+          {/* Main Content Container */}
+          <main className="mx-auto max-w-5xl w-full px-4 sm:px-6 py-8 space-y-8 flex-1">
+            {/* Key Definitions Section */}
+            <section className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+              <div className="pb-4 border-b border-slate-200 mb-6">
+                <h2 className="text-xl font-extrabold text-[#0B2239]">
+                  Key Definitions: Dry Friction, Wedges &amp; Equilibrium
+                </h2>
+                <span className="mt-2 inline-block rounded-md bg-[#EBF3FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+                  Source: Statics Reference — Friction Laws &amp; Wedge Analysis
+                </span>
+              </div>
+
+              {/* 3x2 Definitions Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                {definitions.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  >
+                    <div>
+                      <h3 className="text-sm font-bold text-[#0B2239] mb-2">
+                        {item.title}
+                      </h3>
+                      <p className="text-[13px] leading-relaxed text-slate-600 mb-4">
+                        {item.desc}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="inline-block rounded bg-[#EBF3FF] px-2.5 py-1 text-xs font-bold text-[#1D4ED8]">
+                        {item.tag}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Key Summary Callout */}
+              <div className="rounded-lg bg-[#F4F7FB] border-l-4 border-[#0B2239] p-5">
+                <h3 className="text-sm font-extrabold text-[#0B2239] mb-2.5">
+                  Key Friction &amp; Wedge Summary
+                </h3>
+                <ul className="list-disc pl-5 space-y-1.5 text-[13px] text-slate-700">
+                  <li>
+                    <strong className="text-slate-900">Direction of Friction:</strong>{" "}
+                    Always draw static friction opposite to the direction of impending relative motion on each free-body diagram.
+                  </li>
+                  <li>
+                    <strong className="text-slate-900">Force-Triangle / Law of Sines:</strong>{" "}
+                    When three forces keep a wedge in equilibrium, combining normal and friction forces into a resultant tilted by φ<sub>s</sub> allows rapid solution via the Law of Sines.
+                  </li>
+                  <li>
+                    <strong className="text-slate-900">Self-Locking Check:</strong>{" "}
+                    Compare the required friction force F' (or angle φ') against μ<sub>s</sub>N' (or φ<sub>s</sub>) to confirm whether a wedge stays locked after load removal.
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            {/* Solver 1: Problem 8.27 (Embossing Press) */}
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+              <div>
+                <h2 className="text-xl font-extrabold text-[#0B2239]">
+                  Solver 1: Embossing Press with Guide Friction
+                </h2>
+                <span className="mt-1.5 inline-block rounded-md bg-[#EBF3FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+                  Source: Beer &amp; Johnston Problem 8.27 — Lever &amp; Embossing Die Equilibrium
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center">
+                  <svg viewBox="0 0 340 200" className="w-full max-w-xs h-auto">
+                    {/* Guide wall */}
+                    <line x1="168" y1="115" x2="168" y2="180" stroke="#334155" strokeWidth="5" />
+                    {/* Lever ABC */}
+                    <line x1="80" y1="130" x2="128" y2="55" stroke="#0284C7" strokeWidth="6" strokeLinecap="round" />
+                    <line x1="128" y1="55" x2="295" y2="28" stroke="#0284C7" strokeWidth="6" strokeLinecap="round" />
+                    {/* Link BD */}
+                    <line x1="128" y1="55" x2="154" y2="132" stroke="#64748B" strokeWidth="5" strokeLinecap="round" />
+                    {/* Die D */}
+                    <rect x="142" y="128" width="24" height="28" rx="2" fill="#FED7AA" stroke="#9A3412" strokeWidth="1.5" />
+                    <text x="154" y="146" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#7C2D12">D</text>
+                    {/* Seal E */}
+                    <rect x="135" y="160" width="38" height="10" fill="#94A3B8" stroke="#334155" strokeWidth="1" />
+                    <text x="154" y="182" textAnchor="middle" fontSize="10" fontWeight="bold" fill="#0F172A">Seal E</text>
+                    {/* Pin labels */}
+                    <circle cx="80" cy="130" r="5" fill="#0F172A" />
+                    <text x="64" y="134" fontSize="11" fontWeight="bold" fill="#0F172A">A</text>
+                    <circle cx="128" cy="55" r="4.5" fill="#0F172A" />
+                    <text x="122" y="44" fontSize="11" fontWeight="bold" fill="#0F172A">B</text>
+                    <circle cx="295" cy="28" r="4.5" fill="#0F172A" />
+                    <text x="303" y="31" fontSize="11" fontWeight="bold" fill="#0F172A">C</text>
+                    {/* Applied force at C */}
+                    <line x1="295" y1="30" x2="295" y2="82" stroke="#DC2626" strokeWidth="2.5" />
+                    <polygon points="295,82 290,72 300,72" fill="#DC2626" />
+                    <text x="295" y="96" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#DC2626">{forceC} N</text>
+                  </svg>
+                  <p className="text-[11px] text-slate-500 mt-2">
+                    Lever AB = {lenAB} mm ({angAB}°), BC = {lenBC} mm ({angBC}°), Link BD = {angBD}° right of vertical.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Applied Force at C (N)
+                    </label>
+                    <input type="number" step="10" value={forceC} onChange={(e) => setForceC(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Guide Friction μ<sub>s</sub>
+                    </label>
+                    <input type="number" step="0.05" value={muS1} onChange={(e) => setMuS1(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Arm AB (mm)
+                    </label>
+                    <input type="number" step="10" value={lenAB} onChange={(e) => setLenAB(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Arm BC (mm)
+                    </label>
+                    <input type="number" step="10" value={lenBC} onChange={(e) => setLenBC(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Angle AB (°)
+                    </label>
+                    <input type="number" step="1" value={angAB} onChange={(e) => setAngAB(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Link BD Angle (°)
+                    </label>
+                    <input type="number" step="1" value={angBD} onChange={(e) => setAngBD(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-blue-100 bg-[#F0F6FF] p-4 space-y-1.5 text-sm">
+                <h3 className="font-bold text-[#0B2239] mb-2">Step-by-Step Equilibrium Calculation</h3>
+                <ul className="list-disc pl-5 space-y-1 text-slate-700">
+                  <li>
+                    <strong>Lever Geometry:</strong> x<sub>C</sub> = <strong>{xC.toFixed(2)} mm</strong>, d<sub>⊥</sub> = {lenAB} sin({angleBetween.toFixed(0)}°) = <strong>{dPerp.toFixed(2)} mm</strong>
+                  </li>
+                  <li>
+                    <strong>Lever ABC (ΣM<sub>A</sub> = 0):</strong> F<sub>BD</sub> = ({forceC} × {xC.toFixed(2)}) / {dPerp.toFixed(2)} = <strong>{fBD.toFixed(2)} N</strong> (compression)
+                  </li>
+                  <li>
+                    <strong>Die D Horizontal (ΣF<sub>x</sub> = 0):</strong> N = {fBD.toFixed(2)} sin({angBD}°) = <strong>{normD.toFixed(2)} N ←</strong> → F = μ<sub>s</sub>N = <strong>{fricD.toFixed(2)} N ↑</strong>
+                  </li>
+                  <li>
+                    <strong>Die D Vertical (ΣF<sub>y</sub> = 0):</strong> R<sub>E</sub> = {fBD.toFixed(2)} cos({angBD}°) − {fricD.toFixed(2)} = <strong>{rSeal.toFixed(2)} N ↑</strong>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Link Force (F<sub>BD</sub>)</div>
+                  <div className="text-2xl font-bold">{fBD.toFixed(2)} N</div>
+                </div>
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Guide Friction (F)</div>
+                  <div className="text-2xl font-bold">{fricD.toFixed(2)} N ↑</div>
+                </div>
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Force on Seal (E)</div>
+                  <div className="text-2xl font-bold">{rSeal.toFixed(1)} N ↓</div>
+                </div>
+              </div>
+            </section>
+
+            {/* Solver 2: Problem 8.141 (Two 10° Wedges) */}
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+              <div>
+                <h2 className="text-xl font-extrabold text-[#0B2239]">
+                  Solver 2: Two Wedges Moving a Heavy Block
+                </h2>
+                <span className="mt-1.5 inline-block rounded-md bg-[#EBF3FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+                  Source: Beer &amp; Johnston Problem 8.141 — Wedge Friction Angle Method
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center">
+                  <svg viewBox="0 0 340 185" className="w-full max-w-xs h-auto">
+                    <line x1="40" y1="155" x2="275" y2="155" stroke="#334155" strokeWidth="4" />
+                    <line x1="275" y1="25" x2="275" y2="155" stroke="#334155" strokeWidth="4" />
+                    <rect x="135" y="42" width="138" height="72" fill="#FEF3C7" stroke="#92400E" strokeWidth="1.5" />
+                    <text x="204" y="84" textAnchor="middle" fontSize="14" fontWeight="bold" fill="#78350F">{blockW} lb</text>
+                    <polygon points="118,114 273,114 273,142" fill="#BFDBFE" stroke="#1E3A8A" strokeWidth="1.5" />
+                    <polygon points="105,124 260,153 105,153" fill="#93C5FD" stroke="#1E3A8A" strokeWidth="1.5" />
+                    <text x="145" y="148" fontSize="11" fontWeight="bold" fill="#1E3A8A">{wedgeDeg}°</text>
+                    <line x1="45" y1="138" x2="102" y2="138" stroke="#DC2626" strokeWidth="2.5" />
+                    <polygon points="102,138 92,133 92,143" fill="#DC2626" />
+                    <text x="28" y="142" fontSize="13" fontWeight="bold" fill="#DC2626">P</text>
+                  </svg>
+                  <p className="text-[11px] text-slate-500 mt-2">
+                    Sign Convention: +x right, +y up; lower wedge pushed right against friction.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Block Weight W (lb)
+                    </label>
+                    <input type="number" step="10" value={blockW} onChange={(e) => setBlockW(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Wedge Angle θ (deg)
+                    </label>
+                    <input type="number" step="1" value={wedgeDeg} onChange={(e) => setWedgeDeg(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Static Friction μ<sub>s</sub> (all surfaces)
+                    </label>
+                    <input type="number" step="0.05" value={muS2} onChange={(e) => setMuS2(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-blue-100 bg-[#F0F6FF] p-4 space-y-1.5 text-sm">
+                <h3 className="font-bold text-[#0B2239] mb-2">Step-by-Step Equilibrium Calculation</h3>
+                <ul className="list-disc pl-5 space-y-1 text-slate-700">
+                  <li>
+                    <strong>Static Friction Angle:</strong> φ<sub>s</sub> = tan<sup>−1</sup>({muS2}) = <strong>{phi2Deg.toFixed(3)}°</strong>
+                  </li>
+                  <li>
+                    <strong>Upper Wedge + Block (Law of Sines):</strong> R₂ = {blockW} · sin({intAngWR3.toFixed(3)}°) / sin({intAngR2R3.toFixed(3)}°) = <strong>{r2.toFixed(2)} lb</strong>
+                  </li>
+                  <li>
+                    <strong>Lower Wedge Equilibrium:</strong> P = W · tan(θ + 2φ<sub>s</sub>) = {blockW} × tan({(wedgeDeg + 2 * phi2Deg).toFixed(3)}°) = <strong>{pWedge.toFixed(2)} lb →</strong>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Friction Angle (φ<sub>s</sub>)</div>
+                  <div className="text-2xl font-bold">{phi2Deg.toFixed(2)}°</div>
+                </div>
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Wedge Reaction (R₂)</div>
+                  <div className="text-2xl font-bold">{r2.toFixed(2)} lb</div>
+                </div>
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Smallest Force (P)</div>
+                  <div className="text-2xl font-bold">{pWedge.toFixed(1)} lb →</div>
+                </div>
+              </div>
+            </section>
+
+            {/* Solver 3: Problem 8.59 (12° Wedge in Split Ring) */}
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+              <div>
+                <h2 className="text-xl font-extrabold text-[#0B2239]">
+                  Solver 3: Wedge Used to Spread a Split Ring
+                </h2>
+                <span className="mt-1.5 inline-block rounded-md bg-[#EBF3FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+                  Source: Beer &amp; Johnston Problem 8.59 — Self-Locking Wedge Analysis
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center">
+                  <svg viewBox="0 0 320 190" className="w-full max-w-xs h-auto">
+                    {/* Split Ring Halves */}
+                    <path d="M 110 85 A 55 55 0 1 0 140 165 L 140 135 A 25 25 0 1 1 125 85 Z" fill="#E2E8F0" stroke="#334155" strokeWidth="1.5" />
+                    <path d="M 210 85 A 55 55 0 1 1 180 165 L 180 135 A 25 25 0 1 0 195 85 Z" fill="#E2E8F0" stroke="#334155" strokeWidth="1.5" />
+                    {/* Wedge */}
+                    <polygon points="140,65 180,65 160,155" fill="#BFDBFE" stroke="#1E3A8A" strokeWidth="2" />
+                    <text x="160" y="95" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#1E3A8A">{totalWedgeDeg}°</text>
+                    {/* Applied Force P */}
+                    <line x1="160" y1="20" x2="160" y2="62" stroke="#DC2626" strokeWidth="2.5" />
+                    <polygon points="160,62 155,52 165,52" fill="#DC2626" />
+                    <text x="172" y="38" fontSize="12" fontWeight="bold" fill="#DC2626">P = {pInsert} N</text>
+                    {/* Spreading Forces R' */}
+                    <line x1="145" y1="115" x2="112" y2="115" stroke="#059669" strokeWidth="2" />
+                    <polygon points="112,115 120,111 120,119" fill="#059669" />
+                    <line x1="175" y1="115" x2="208" y2="115" stroke="#059669" strokeWidth="2" />
+                    <polygon points="208,115 200,111 200,119" fill="#059669" />
+                    <text x="98" y="119" fontSize="11" fontWeight="bold" fill="#059669">R'</text>
+                    <text x="214" y="119" fontSize="11" fontWeight="bold" fill="#059669">R'</text>
+                  </svg>
+                  <p className="text-[11px] text-slate-500 mt-2">
+                    Status: {isSelfLocking ? "Self-Locking (θ < φs)" : "Not Self-Locking (θ ≥ φs)"}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Total Wedge Angle (°)
+                    </label>
+                    <input type="number" step="1" value={totalWedgeDeg} onChange={(e) => setTotalWedgeDeg(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Insertion Force P (N)
+                    </label>
+                    <input type="number" step="10" value={pInsert} onChange={(e) => setPInsert(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      Static Friction μ<sub>s</sub>
+                    </label>
+                    <input type="number" step="0.05" value={muS3} onChange={(e) => setMuS3(Number(e.target.value) || 0)} className={inputClass} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-blue-100 bg-[#F0F6FF] p-4 space-y-1.5 text-sm">
+                <h3 className="font-bold text-[#0B2239] mb-2">Step-by-Step Equilibrium Calculation</h3>
+                <ul className="list-disc pl-5 space-y-1 text-slate-700">
+                  <li>
+                    <strong>Half-Angle &amp; Friction Angle:</strong> θ = {halfWedgeDeg.toFixed(1)}°, φ<sub>s</sub> = tan<sup>−1</sup>({muS3}) = <strong>{phi3Deg.toFixed(2)}°</strong>
+                  </li>
+                  <li>
+                    <strong>During Insertion (ΣF<sub>y</sub> = 0):</strong> R = {pInsert} / [2 sin({rAngleDeg.toFixed(2)}°)] = <strong>{rInsert.toFixed(2)} N</strong>
+                  </li>
+                  <li>
+                    <strong>Horizontal Spreading Force:</strong> R<sub>x</sub> = {rInsert.toFixed(2)} cos({rAngleDeg.toFixed(2)}°) = <strong>{rHoriz.toFixed(2)} N</strong>
+                  </li>
+                  <li>
+                    <strong>After Insertion (P = 0):</strong> Since θ = {halfWedgeDeg.toFixed(1)}° {isSelfLocking ? "<" : "≥"} φ<sub>s</sub> = {phi3Deg.toFixed(2)}° (F' = {fPrime.toFixed(2)} N vs μ<sub>s</sub>N' = {fMaxPrime.toFixed(2)} N), R' = <strong>{rHoriz.toFixed(1)} N</strong>.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Insertion Reaction (R)</div>
+                  <div className="text-2xl font-bold">{rInsert.toFixed(2)} N</div>
+                </div>
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Friction Angle (φ<sub>s</sub>)</div>
+                  <div className="text-2xl font-bold">{phi3Deg.toFixed(2)}°</div>
+                </div>
+                <div className="rounded-lg bg-[#0B2239] p-4 text-white">
+                  <div className="text-xs text-slate-300 mb-1">Force After Insertion (R')</div>
+                  <div className="text-2xl font-bold">{rHoriz.toFixed(1)} N</div>
+                </div>
+              </div>
+            </section>
+          </main>
+
+          <footer className="text-center text-xs text-slate-400 py-6">
+            Statics of Rigid Bodies — Interactive Friction Solver Portfolio
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
